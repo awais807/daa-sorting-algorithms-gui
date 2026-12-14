@@ -86,13 +86,136 @@ def counting_sort(arr):
     return output
 
 
-# ---------------- GUI Application ----------------
+# ---------------- Dynamic Programming: LCS & Substring ----------------
+
+def compute_lcs_dp(X, Y):
+    m, n = len(X), len(Y)
+    dp = [[0] * (n + 1) for _ in range(m + 1)]
+
+    # Bottom-up DP table filling
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if X[i - 1] == Y[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1] + 1
+            else:
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+
+    # Backtracking to reconstruct the Longest Common Subsequence
+    i, j = m, n
+    lcs_chars = []
+    while i > 0 and j > 0:
+        if X[i - 1] == Y[j - 1]:
+            lcs_chars.append(X[i - 1])
+            i -= 1
+            j -= 1
+        elif dp[i - 1][j] >= dp[i][j - 1]:
+            i -= 1
+        else:
+            j -= 1
+
+    lcs_str = "".join(reversed(lcs_chars))
+    return dp[m][n], lcs_str, dp
+
+
+def compute_lc_substring(X, Y):
+    m, n = len(X), len(Y)
+    dp = [[0] * (n + 1) for _ in range(m + 1)]
+    max_len = 0
+    end_idx = 0
+
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if X[i - 1] == Y[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1] + 1
+                if dp[i][j] > max_len:
+                    max_len = dp[i][j]
+                    end_idx = i
+            else:
+                dp[i][j] = 0
+
+    return max_len, X[end_idx - max_len:end_idx]
+
+
+# ---------------- LCS Popup Window ----------------
+
+class LCSWindow:
+    def __init__(self, parent):
+        self.win = tk.Toplevel(parent)
+        self.win.title("Dynamic Programming - Longest Common Subsequence (LCS)")
+        self.win.geometry("740x580")
+
+        tk.Label(
+            self.win,
+            text="Longest Common Subsequence (Dynamic Programming)",
+            font=("Arial", 14, "bold"),
+        ).pack(pady=10)
+
+        input_frame = tk.Frame(self.win)
+        input_frame.pack(pady=5)
+
+        tk.Label(input_frame, text="String X:", font=("Arial", 11)).grid(row=0, column=0, padx=5, pady=5, sticky="e")
+        self.str1_entry = tk.Entry(input_frame, width=32, font=("Consolas", 11))
+        self.str1_entry.insert(0, "ABCBDAB")
+        self.str1_entry.grid(row=0, column=1, padx=5, pady=5)
+
+        tk.Label(input_frame, text="String Y:", font=("Arial", 11)).grid(row=1, column=0, padx=5, pady=5, sticky="e")
+        self.str2_entry = tk.Entry(input_frame, width=32, font=("Consolas", 11))
+        self.str2_entry.insert(0, "BDCABA")
+        self.str2_entry.grid(row=1, column=1, padx=5, pady=5)
+
+        tk.Button(
+            self.win,
+            text="Compute LCS & DP Table",
+            command=self.run_lcs,
+            font=("Arial", 10, "bold"),
+        ).pack(pady=8)
+
+        tk.Label(self.win, text="LCS Output & DP Table:", font=("Arial", 11, "bold")).pack(anchor="w", padx=20)
+        self.out_box = scrolledtext.ScrolledText(self.win, width=84, height=22, font=("Consolas", 10))
+        self.out_box.pack(pady=5, padx=20)
+
+    def run_lcs(self):
+        X = self.str1_entry.get().strip()
+        Y = self.str2_entry.get().strip()
+
+        if not X or not Y:
+            messagebox.showwarning("Input Required", "Please enter both String X and String Y.", parent=self.win)
+            return
+
+        start = time.perf_counter()
+        lcs_len, lcs_str, dp = compute_lcs_dp(X, Y)
+        elapsed_ms = (time.perf_counter() - start) * 1000
+
+        sub_len, sub_str = compute_lc_substring(X, Y)
+
+        self.out_box.delete("1.0", tk.END)
+        self.out_box.insert(tk.END, f"String X : {X} (Length = {len(X)})\n")
+        self.out_box.insert(tk.END, f"String Y : {Y} (Length = {len(Y)})\n")
+        self.out_box.insert(tk.END, "-" * 55 + "\n")
+        self.out_box.insert(tk.END, f"Longest Common Subsequence (LCS) : '{lcs_str}' (Length = {lcs_len})\n")
+        self.out_box.insert(tk.END, f"Longest Common Substring         : '{sub_str}' (Length = {sub_len})\n")
+        self.out_box.insert(tk.END, f"Execution Time                   : {elapsed_ms:.4f} ms\n")
+        self.out_box.insert(tk.END, "-" * 55 + "\n")
+
+        if len(X) <= 15 and len(Y) <= 15:
+            self.out_box.insert(tk.END, "Bottom-Up DP Table:\n\n")
+            header = "      " + "  ".join(f"{ch:>2}" for ch in Y) + "\n"
+            self.out_box.insert(tk.END, header)
+            for i in range(len(X) + 1):
+                row_label = " " if i == 0 else X[i - 1]
+                row_vals = "  ".join(f"{val:>2}" for val in dp[i])
+                self.out_box.insert(tk.END, f"  {row_label}  {row_vals}\n")
+        else:
+            self.out_box.insert(tk.END, "(DP Table hidden for strings longer than 15 characters)\n")
+
+
+# ---------------- Main GUI Application ----------------
 
 class SortingApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("DAA Project - Sorting Algorithms")
-        self.root.geometry("760x620")
+        self.root.title("DAA Project - Sorting & Dynamic Programming (LCS)")
+        self.root.geometry("800x650")
 
         self.array = []
         self.sorted_results = {}
@@ -101,22 +224,34 @@ class SortingApp:
         self._build_ui()
 
     def _build_ui(self):
-        tk.Label(self.root, text="Sorting Algorithms", font=("Arial", 16, "bold")).pack(pady=10)
+        tk.Label(self.root, text="DAA Project: Sorting Algorithms & LCS", font=("Arial", 16, "bold")).pack(pady=10)
 
         top_frame = tk.Frame(self.root)
         top_frame.pack(pady=5)
 
         tk.Label(top_frame, text="Size of Array:", font=("Arial", 11)).grid(row=0, column=0, padx=5)
-        self.size_entry = tk.Entry(top_frame, width=12, font=("Arial", 11))
+        self.size_entry = tk.Entry(top_frame, width=10, font=("Arial", 11))
         self.size_entry.insert(0, "20")
         self.size_entry.grid(row=0, column=1, padx=5)
 
-        tk.Button(top_frame, text="Generate Array", command=self.generate_array, font=("Arial", 10)).grid(row=0, column=2, padx=5)
-        tk.Button(top_frame, text="Show Array", command=self.show_array, font=("Arial", 10)).grid(row=0, column=3, padx=5)
-        tk.Button(top_frame, text="Run All & Benchmark", command=self.run_all, font=("Arial", 10)).grid(row=0, column=4, padx=5)
+        tk.Button(top_frame, text="Generate Array", command=self.generate_array, font=("Arial", 10)).grid(row=0, column=2, padx=4)
+        tk.Button(top_frame, text="Show Array", command=self.show_array, font=("Arial", 10)).grid(row=0, column=3, padx=4)
+        tk.Button(top_frame, text="Run All & Benchmark", command=self.run_all, font=("Arial", 10)).grid(row=0, column=4, padx=4)
+
+        # Separate button for Assignment 1 (Supplement): LCS using Dynamic Programming
+        dp_frame = tk.LabelFrame(self.root, text="Assignment 1 (Supplement) - Dynamic Programming", font=("Arial", 10, "bold"), padx=10, pady=6)
+        dp_frame.pack(pady=6, fill="x", padx=20)
+
+        tk.Label(dp_frame, text="Longest Common Subsequence (LCS):", font=("Arial", 10)).pack(side="left", padx=5)
+        tk.Button(
+            dp_frame,
+            text="Open LCS (DP) Solver",
+            command=self.open_lcs_window,
+            font=("Arial", 10, "bold"),
+        ).pack(side="right", padx=5)
 
         stats_frame = tk.Frame(self.root)
-        stats_frame.pack(pady=8)
+        stats_frame.pack(pady=6)
 
         self.min_label = tk.Label(stats_frame, text="Minimum Element: -", font=("Arial", 11, "bold"))
         self.min_label.grid(row=0, column=0, padx=20)
@@ -124,8 +259,8 @@ class SortingApp:
         self.max_label = tk.Label(stats_frame, text="Maximum Element: -", font=("Arial", 11, "bold"))
         self.max_label.grid(row=0, column=1, padx=20)
 
-        algo_frame = tk.LabelFrame(self.root, text="Algorithms", font=("Arial", 11, "bold"), padx=10, pady=10)
-        algo_frame.pack(pady=10, fill="x", padx=20)
+        algo_frame = tk.LabelFrame(self.root, text="Sorting Algorithms", font=("Arial", 11, "bold"), padx=10, pady=8)
+        algo_frame.pack(pady=6, fill="x", padx=20)
 
         algorithms = [
             ("Insertion Sort", insertion_sort),
@@ -139,10 +274,10 @@ class SortingApp:
         tk.Label(algo_frame, text="Action", font=("Arial", 10, "bold")).grid(row=0, column=2, padx=15)
 
         for idx, (name, func) in enumerate(algorithms, start=1):
-            tk.Label(algo_frame, text=name, font=("Arial", 10)).grid(row=idx, column=0, padx=10, pady=5, sticky="w")
+            tk.Label(algo_frame, text=name, font=("Arial", 10)).grid(row=idx, column=0, padx=10, pady=4, sticky="w")
 
             t_lbl = tk.Label(algo_frame, text="- ms", font=("Arial", 10))
-            t_lbl.grid(row=idx, column=1, padx=15, pady=5)
+            t_lbl.grid(row=idx, column=1, padx=15, pady=4)
             self.time_labels[name] = t_lbl
 
             tk.Button(
@@ -150,11 +285,14 @@ class SortingApp:
                 text="Show Sorted Array",
                 command=lambda n=name, f=func: self.run_and_show_sorted(n, f),
                 font=("Arial", 9),
-            ).grid(row=idx, column=2, padx=15, pady=5)
+            ).grid(row=idx, column=2, padx=15, pady=4)
 
         tk.Label(self.root, text="Output Console:", font=("Arial", 11, "bold")).pack(anchor="w", padx=20)
-        self.output_box = scrolledtext.ScrolledText(self.root, width=85, height=14, font=("Consolas", 10))
+        self.output_box = scrolledtext.ScrolledText(self.root, width=88, height=12, font=("Consolas", 10))
         self.output_box.pack(pady=5, padx=20)
+
+    def open_lcs_window(self):
+        LCSWindow(self.root)
 
     def generate_array(self):
         try:
